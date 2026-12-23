@@ -1,73 +1,104 @@
-from src.generators import card_number_generator, filter_by_currency, transaction_descriptions
+from typing import Any
+
+from src.file_readers import read_transactions_csv, read_transactions_excel
+from src.generators import filter_by_currency
 from src.processing import filter_by_state, sort_by_date
+from src.search import process_bank_search
+from src.utils import get_transactions_from_json
 from src.widget import get_date, mask_account_card
 
 
+def format_transaction(transaction: dict[str, Any]) -> str:
+    """Форматирует одну банковскую операцию для вывода в консоль."""
+    date = get_date(str(transaction.get("date", "")))
+    description = str(transaction.get("description", ""))
+
+    from_info = transaction.get("from")
+    to_info = transaction.get("to")
+
+    if isinstance(from_info, str) and isinstance(to_info, str):
+        accounts_line = f"{mask_account_card(from_info)} -> {mask_account_card(to_info)}"
+    elif isinstance(to_info, str):
+        accounts_line = mask_account_card(to_info)
+    else:
+        accounts_line = ""
+
+    operation_amount = transaction.get("operationAmount")
+    if isinstance(operation_amount, dict):
+        amount = operation_amount.get("amount", "")
+        currency = operation_amount.get("currency", {}).get("name", "")
+    else:
+        amount = transaction.get("amount", "")
+        currency = transaction.get("currency_name", "")
+
+    return f"{date} {description}\n{accounts_line}\nСумма: {amount} {currency}"
+
+
 def main() -> None:
-    """Точка входа для демонстрации работы функций проекта."""
+    """Основная функция для взаимодействия с пользователем и фильтрации транзакций."""
+    print(
+        "Привет! Добро пожаловать в программу работы с банковскими транзакциями.\n"
+        "Выберите необходимый пункт меню:\n"
+        "1. Получить информацию о транзакциях из JSON-файла\n"
+        "2. Получить информацию о транзакциях из CSV-файла\n"
+        "3. Получить информацию о транзакциях из XLSX-файла"
+    )
+
     while True:
-        user_input = input(
-            "\nВведите данные (Visa 1234567812345678, Счет 1234567890... или exit для выхода): "
-        ).strip()
-
-        if user_input.lower() == "exit":
-            print("Программа завершена.")
+        choice = input("Пользователь: ").strip()
+        if choice == "1":
+            print("Для обработки выбран JSON-файла.")
+            transactions = get_transactions_from_json("data/operations.json")
             break
-
-        if user_input == "":
-            print("Строка не должна быть пустой. Попробуйте еще раз.")
-            continue
-
-        result = mask_account_card(user_input)
-        if result.startswith("Ошибка:"):
-            print(result)
-        else:
-            print(f"Результат: {result}")
+        if choice == "2":
+            print("Для обработки выбран CSV-файла.")
+            transactions = read_transactions_csv("data/transactions.csv")
             break
+        if choice == "3":
+            print("Для обработки выбран XLSX-файла.")
+            transactions = read_transactions_excel("data/transactions_excel.xlsx")
+            break
+        print("Некорректный выбор. Пожалуйста, введите 1, 2 или 3.")
 
-    transactions = [
-        {
-            "id": 41428829,
-            "state": "EXECUTED",
-            "date": "2019-07-03T18:35:29.512364",
-            "operationAmount": {"amount": "8221.37", "currency": {"name": "USD", "code": "USD"}},
-            "description": "Перевод организации",
-        },
-        {
-            "id": 939719570,
-            "state": "EXECUTED",
-            "date": "2018-06-30T02:08:58.425572",
-            "operationAmount": {"amount": "9824.07", "currency": {"name": "USD", "code": "USD"}},
-            "description": "Перевод со счета на счет",
-        },
-        {
-            "id": 594226727,
-            "state": "CANCELED",
-            "date": "2018-09-12T21:27:25.241689",
-            "operationAmount": {"amount": "67314.70", "currency": {"name": "руб.", "code": "RUB"}},
-            "description": "Перевод с карты на карту",
-        },
-    ]
-    print("\nФильтр по умолчанию (EXECUTED):")
-    print(filter_by_state(transactions))
-    print(filter_by_state(transactions, "CANCELED"))
-    print(sort_by_date(transactions))
-    print(sort_by_date(transactions, reverse=False))
+    available_statuses = {"EXECUTED", "CANCELED", "PENDING"}
+    while True:
+        print(
+            "Введите статус, по которому необходимо выполнить фильтрацию.\n"
+            "Доступные для фильтровки статусы: EXECUTED, CANCELED, PENDING"
+        )
+        status = input("Пользователь: ").strip().upper()
+        if status in available_statuses:
+            print(f'Операции отфильтрованы по статусу "{status}"')
+            transactions = filter_by_state(transactions, status)
+            break
+        print(f'Статус операции "{status}" недоступен.\n')
 
-    formatted_dates = [get_date(str(transaction["date"])) for transaction in transactions]
-    print("Список дат:", formatted_dates)
+    print("Отсортировать операции по дате? Да/Нет")
+    if input("Пользователь: ").strip().lower() == "да":
+        print("Отсортировать по возрастанию или по убыванию?")
+        order = input("Пользователь: ").strip().lower()
+        reverse = order != "по возрастанию"
+        transactions = [tx for tx in transactions if isinstance(tx.get("date"), str)]
+        transactions = sort_by_date(transactions, reverse=reverse)
 
-    print("\nUSD транзакции (через генератор):")
-    for usd_tx in filter_by_currency(transactions, "USD"):
-        print(usd_tx)
+    print("Выводить только рублевые транзакции? Да/Нет")
+    if input("Пользователь: ").strip().lower() == "да":
+        transactions = list(filter_by_currency(transactions, "RUB"))
 
-    print("\nОписания транзакций:")
-    for desc in transaction_descriptions(transactions):
-        print(desc)
+    print("Отфильтровать список транзакций по определенному слову в описании? Да/Нет")
+    if input("Пользователь: ").strip().lower() == "да":
+        search_word = input("Введите слово для поиска: ").strip()
+        transactions = process_bank_search(transactions, search_word)
 
-    print("\nГенерация номеров карт (1–3):")
-    for card in card_number_generator(1, 3):
-        print(card)
+    print("Распечатываю итоговый список транзакций...")
+    if not transactions:
+        print("Не найдено ни одной транзакции, подходящей под ваши условия фильтрации")
+        return
+
+    print(f"\nВсего банковских операций в выборке: {len(transactions)}\n")
+    for transaction in transactions:
+        print(format_transaction(transaction))
+        print()
 
 
 if __name__ == "__main__":

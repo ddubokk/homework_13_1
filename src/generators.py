@@ -5,7 +5,12 @@ from typing import Any
 def filter_by_currency(transactions: list[dict[str, Any]], currency: str) -> Iterator[dict[str, Any]]:
     """Фильтрует транзакции по заданной валюте и возвращает итератор."""
     for transaction in transactions:
-        currency_code = transaction.get("operationAmount", {}).get("currency", {}).get("code")
+        operation_amount = transaction.get("operationAmount")
+        if isinstance(operation_amount, dict):
+            currency_code = operation_amount.get("currency", {}).get("code")
+        else:
+            currency_code = transaction.get("currency_code")
+
         if currency_code == currency:
             yield transaction
 
