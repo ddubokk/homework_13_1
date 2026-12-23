@@ -66,18 +66,19 @@ def main() -> None:
             "Введите статус, по которому необходимо выполнить фильтрацию.\n"
             "Доступные для фильтровки статусы: EXECUTED, CANCELED, PENDING"
         )
-        status = input("Пользователь: ").strip().upper()
+        raw_status = input("Пользователь: ").strip()
+        status = raw_status.upper()
         if status in available_statuses:
             print(f'Операции отфильтрованы по статусу "{status}"')
             transactions = filter_by_state(transactions, status)
             break
-        print(f'Статус операции "{status}" недоступен.\n')
+        print(f'Статус операции "{raw_status}" недоступен.\n')
 
     print("Отсортировать операции по дате? Да/Нет")
     if input("Пользователь: ").strip().lower() == "да":
         print("Отсортировать по возрастанию или по убыванию?")
         order = input("Пользователь: ").strip().lower()
-        reverse = order != "по возрастанию"
+        reverse = "возрастани" not in order
         transactions = [tx for tx in transactions if isinstance(tx.get("date"), str)]
         transactions = sort_by_date(transactions, reverse=reverse)
 
