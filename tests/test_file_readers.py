@@ -16,7 +16,7 @@ def test_read_transactions_csv(mock_read_csv: Any) -> None:
     result = read_transactions_csv("data/transactions.csv")
 
     assert result == expected_data
-    mock_read_csv.assert_called_once_with("data/transactions.csv", delimiter=";")
+    mock_read_csv.assert_called_once_with("data/transactions.csv", delimiter=",")
     mock_read_csv.return_value.to_dict.assert_called_once_with(orient="records")
 
 
