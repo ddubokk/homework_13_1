@@ -26,7 +26,7 @@
 
 1. Скопируйте репозиторий к себе на компьютер:
 ```bash
-git clone https://github.com/ddubokk/homework_13_2/tree/feature/homework_13_2
+git clone [https://github.com/ddubokk/homework_13_2]
 cd homework_13_1
 ```
 
